@@ -1,245 +1,222 @@
 # FallGuard AI — Healthcare Fall Detection Platform
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11-blue?style=flat-square)
 ![Flask](https://img.shields.io/badge/Flask-3.0-green?style=flat-square)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10-orange?style=flat-square)
 ![YOLOv8](https://img.shields.io/badge/YOLOv8-ultralytics-purple?style=flat-square)
+![OpenCV](https://img.shields.io/badge/OpenCV-4.9-orange?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)
 
-A **production-ready** AI healthcare monitoring platform for real-time fall detection using a 4-stage multi-factor pipeline — engineered to maximise accuracy and minimise false positives.
+A local-first AI healthcare monitoring platform for real-time fall detection, multi-camera ward supervision, automated alerting, and clinical event reporting.
 
 ---
 
-## Key Features
+## A. Project Overview
 
-| Feature | Details |
+FallGuard AI monitors live webcam, USB/virtual camera (e.g., Iriun Webcam), IP/phone stream, or pre-recorded video feeds to detect human falls in real time while minimizing false positives from normal sitting, bending, or resting on furniture.
+
+### Key Objectives
+- Detect falls accurately using pose geometry, temporal stillness confirmation, and furniture context awareness.
+- Alert caregivers immediately via live dashboard popups, browser notifications, offline text-to-speech voice alerts, email (SMTP), and SMS (Twilio).
+- Provide role-based access control (`admin`, `caregiver`, `viewer`) for multi-user hospital or home care environments.
+
+---
+
+## B. Technology Stack
+
+| Layer | Technologies Used |
 |---|---|
-| **4-Stage AI Pipeline** | Human detection → Pose estimation → Multi-factor analysis → Context awareness |
-| **Bed/Sofa Suppression** | YOLOv8 detects resting surfaces; bounding box overlap prevents false falls |
-| **5-Factor Confidence** | Posture 30% · Velocity 25% · Height Δ 20% · Inactivity 15% · Context 10% |
-| **Real-Time SocketIO** | Live annotated video feed + instant stats at 20–30 FPS |
-| **Multi-Alert System** | Sound + Browser push + Email (SMTP) + SMS (Twilio) |
-| **Healthcare Dashboard** | Glassmorphism UI · Dark/Light mode · Responsive |
-| **Analytics** | Chart.js charts: daily falls, activity distribution, AI insights |
-| **Export** | CSV event export · PDF report generation (WeasyPrint) |
-| **Role-Based Auth** | Admin / Caregiver / Viewer with session management |
-| **Docker Ready** | Dockerfile + docker-compose for one-command deployment |
+| **Backend** | Python 3.11, Flask 3.0.0, Flask-Login 0.6.3, Flask-SocketIO 5.3.6 (`threading` mode), Werkzeug 3.0.1, python-dotenv 1.0.0 |
+| **Database** | SQLite (`fallguard.db`) via Flask-SQLAlchemy 3.1.1 / SQLAlchemy 2.0.16 (supports `DATABASE_URL` override) |
+| **AI / Computer Vision** | Ultralytics YOLOv8-Pose (`yolov8n-pose.pt`), Ultralytics YOLOv8n (`yolov8n.pt`), PyTorch, OpenCV 4.9.0.80, NumPy 1.26.0, ST-GCN++ (`stgcn_classifier.py` with heuristic fallback) |
+| **Frontend** | Jinja2 templates, HTML5, CSS3 (`static/css/main.css`), Vanilla JavaScript (`static/js/main.js`), Socket.IO 4.7.2 client, Chart.js, FontAwesome 6.5.0 |
+| **Alerts & Hardware** | `pyttsx3` 2.90 (offline voice alerts), `twilio` (SMS), Python `smtplib` (Email), `pygrabber` (Windows DirectShow camera names) |
+| **Reporting & Exports** | Python `csv` (CSV export), `matplotlib` (`PdfPages` A4 vector PDF export; `weasyprint` optional) |
 
 ---
 
-## Architecture
+## C. Project Architecture
 
-```
-fallguard/
-├── app.py                      # Flask application factory
-├── run.py                      # Entry point (starts detector + camera)
+The Flask application factory (`create_app`) lives in `app/__init__.py` and is launched by `run.py`, which initializes `FallDetector`, `CameraService`, and `MultiCameraManager` and serves the web UI and Socket.IO stream on `http://localhost:5000`.
+
+```text
+FallGuard/
+├── run.py                              # Application entry point & service startup
+├── requirements.txt                    # Python dependencies
+├── .env.example                        # Environment variable template
+├── fallguard.db                        # SQLite database (auto-created on first run)
+├── yolov8n-pose.pt                     # YOLOv8-Pose weights (posture estimation)
+├── yolov8n.pt                          # YOLOv8n weights (furniture/context detection)
+├── pose_landmarker.task                # Model file checked at startup by run.py
 ├── config/
-│   └── settings.py             # Dev / Prod / Test configurations
+│   └── settings.py                     # Development, Production, and Testing configs
 ├── app/
+│   ├── __init__.py                     # Flask app factory, extensions, RBAC hooks
 │   ├── models/
-│   │   ├── database.py         # SQLAlchemy init + DB seeding
-│   │   ├── user.py             # User model (RBAC)
-│   │   ├── event.py            # Event + Alert models
-│   │   ├── contact.py          # Emergency contacts
-│   │   └── settings_model.py   # Per-user settings
+│   │   ├── database.py                 # DB initialization & default admin seeding
+│   │   ├── user.py                     # User model & ROLES definitions
+│   │   ├── event.py                    # Event & Alert models
+│   │   ├── contact.py                  # EmergencyContact model
+│   │   ├── settings_model.py           # UserSettings model
+│   │   └── camera_node.py              # CameraNode model (multi-camera registry)
 │   ├── routes/
-│   │   ├── auth.py             # Login / Signup / Logout
-│   │   ├── dashboard.py        # Monitor + History pages
-│   │   ├── api.py              # REST API (camera, events, export)
-│   │   ├── analytics.py        # Analytics data endpoint
-│   │   ├── alerts.py           # Alert history + resolve
-│   │   └── settings.py         # Settings + contacts CRUD
-│   └── services/
-│       ├── fall_detector.py    # ← Core AI engine
-│       ├── camera_service.py   # Webcam capture + SocketIO broadcast
-│       ├── alert_service.py    # Email + SMS alert dispatch
-│       └── report_service.py   # PDF + CSV generation
+│   │   ├── auth.py                     # /auth/login, /auth/signup, /auth/logout
+│   │   ├── dashboard.py                # /, /monitor, /history, /about
+│   │   ├── alerts.py                   # /alerts/, /alerts/resolve/<id>
+│   │   ├── analytics.py                # /analytics/, /analytics/data
+│   │   ├── central.py                  # /dashboard/central, /dashboard/registry, /api/nodes*
+│   │   ├── settings.py                 # /settings/, /settings/save, /settings/contacts/*
+│   │   └── api.py                      # REST API (camera, events, exports, reports, voice)
+│   ├── services/
+│   │   ├── fall_detector.py            # YOLOv8-Pose + YOLOv8n + ST-GCN++ fall detector
+│   │   ├── camera_service.py           # Frame capture, MJPEG/SocketIO broadcast, clip trigger
+│   │   ├── multi_camera_manager.py     # Parallel CameraService + FallDetector per node
+│   │   ├── alert_service.py            # SMTP Email & Twilio SMS dispatch
+│   │   ├── voice_alert.py              # Offline pyttsx3 voice alert worker
+│   │   ├── video_clip_recorder.py      # Rolling buffer fall clip recorder
+│   │   ├── report_service.py           # CSV & PDF report generation
+│   │   ├── daily_report.py             # Daily & weekly HTML activity reports
+│   │   ├── camera_discovery.py         # Local/USB/IP camera enumeration & resolution
+│   │   └── detection/
+│   │       ├── detection_config.py     # Runtime feature flags (object detector, skip frames)
+│   │       └── stgcn_classifier.py     # ST-GCN++ classifier with heuristic fallback
+│   └── utils/
+│       └── authz.py                    # Viewer RBAC enforcement & 401/403 handlers
 ├── static/
-│   ├── css/main.css            # Full design system
-│   ├── js/main.js              # SocketIO + UI logic
-│   └── events/                 # Saved fall snapshots
+│   ├── css/main.css                    # Application stylesheet (dark/light themes)
+│   ├── js/main.js                      # Socket.IO client, alert modal, UI helpers
+│   ├── clips/                          # Recorded fall video clips
+│   ├── events/                         # Saved fall snapshot images
+│   ├── exports/                        # Export directory
+│   ├── reports/                        # Generated HTML reports
+│   └── uploads/                        # Uploaded test videos
 └── templates/
-    ├── base.html               # Sidebar layout
+    ├── base.html                       # Sidebar layout, topbar, fall alert modal
     └── pages/
         ├── login.html
         ├── signup.html
-        ├── monitor.html        # Live dashboard
-        ├── history.html
-        ├── alerts.html
-        ├── analytics.html
-        ├── settings.html
-        └── about.html
+        ├── monitor.html                # Live Monitoring Dashboard
+        ├── alerts.html                 # Fall Alert History
+        ├── history.html                # Full Event History
+        ├── analytics.html              # Charts & Statistics
+        ├── central_dashboard.html      # Multi-Camera Central View
+        ├── camera_registry.html        # Camera Node Registry
+        ├── settings.html               # Detection, Voice, Contacts, Reports
+        ├── about.html                  # System Info
+        └── 403.html                    # Access Denied page
 ```
 
 ---
 
-## Detection Pipeline (Detailed)
+## D. Features and Functionalities
 
-### Stage 1 — Human Detection
-- YOLOv8n runs at full frame speed; person bounding box tracked frame-to-frame.
-- Fallback: OpenCV MOG2 background subtractor if ultralytics is not installed.
+- **Live Monitoring (`/monitor`):** Real-time annotated video stream over Socket.IO (`frame_update`), torso angle/velocity/surface telemetry, 5-factor confidence breakdown, Multi-Person Status panel, and source switching (Webcam / Iriun USB, Phone IP stream, or uploaded video file).
+- **Fall Detection & Recovery:**
+  - YOLOv8-Pose extracts body keypoints; torso angle is computed from shoulder-to-hip vectors to prevent seated false positives.
+  - Temporal confirmation (`FALL_CONFIRM_SECONDS`) + stillness check (`FALL_STILLNESS_VELOCITY`) + YOLOv8n bed/couch/chair overlap suppression.
+  - Upright torso recovery (`angle >= 45°`) and alert acknowledgement/resolution (`/alerts/resolve/<id>`) immediately clear active fall state on the detector and UI.
+- **Fall Alert History (`/alerts/`):** Lists fall events with confidence breakdown, snapshot preview, CSV export, and one-click **Resolve**.
+- **Event History (`/history`):** Filterable, paginated log of all recorded events with **Export CSV** (`/api/export/csv`) and **PDF Report** (`/api/export/pdf`).
+- **Analytics (`/analytics/`):** 7-day fall trend chart, activity distribution chart, and summary metrics via Chart.js.
+- **Central View & Camera Registry (`/dashboard/central`, `/dashboard/registry`):** Manage and monitor multiple local/IP camera nodes simultaneously.
+- **Settings (`/settings/`):** Configure detection thresholds, alert channels (sound, browser notifications, email, SMS), emergency contacts, voice alert testing, pipeline toggles, and **Today's Report / Weekly Report** (HTML) or **Download Daily / Download Weekly** (PDF).
 
-### Stage 2 — Pose Estimation (MediaPipe)
-- 33 full-body landmarks extracted per frame.
-- Key points used: shoulders, hips, ankles for spine vector calculation.
+---
 
-### Stage 3 — Multi-Factor Fall Analysis
+## E. User Roles and Access Control
 
-| Factor | Logic | Weight |
+Roles are defined in `app/models/user.py` (`User.ROLES`) and enforced server-side in `app/utils/authz.py` as well as in the UI (`templates/base.html`, `templates/pages/monitor.html`):
+
+| Role | Permissions | Allowed Routes & Actions |
 |---|---|---|
-| **Posture** | Body angle < 30° (horizontal) | 30% |
-| **Velocity** | Sudden downward Δ of centre-of-mass Y | 25% |
-| **Height Change** | Bounding box height drops ≥ 25% vs. baseline | 20% |
-| **Inactivity** | Person still for ≥ 5s after suspected fall | 15% |
-| **Object Context** | Floor vs. resting surface overlap logic | 10% |
+| **Admin (`admin`)** | Full access (`view`, `edit`, `delete`, `manage_users`, `export`, `settings`) | All pages, camera controls, alert resolution, reports, settings, and node management |
+| **Caregiver (`caregiver`)** | Operational access (`view`, `edit`, `export`, `settings`) | Live Monitor, Alerts, History, Analytics, Central View, Camera Registry, Settings, and exports |
+| **Viewer (`viewer`)** | Read-only dashboard access (`view`) | Restricted exclusively to `/monitor` (Live Monitoring Dashboard) in read-only mode and read-only dashboard telemetry (`GET /api/camera/status`, `GET /api/events`, `GET /api/detection/status`, `GET /api/detection/persons`). All other pages return `403 Forbidden` (`403.html`), and all write/restricted API requests return `403` JSON. |
 
-**Alert fires only when total confidence ≥ 85%.**
-
-### Stage 4 — Context Awareness (Anti-False-Positive)
-```
-IF person_bbox overlaps bed_bbox > 50%:
-    surface = "bed"
-    context_score = 0.0      ← kills fall confidence
-    activity = "sleeping"
-
-ELIF person_bbox overlaps couch_bbox > 50%:
-    surface = "couch"
-    context_score = 0.0
-    activity = "lying_down"
-
-ELSE:
-    surface = "floor"
-    context_score = 0.8      ← supports fall hypothesis
-```
+### Assigning Roles
+- New registrations via `/auth/signup` are assigned `role='caregiver'` by default.
+- The default seeded administrator account (`admin` / `admin123`) is created on first run in `app/models/database.py`.
+- Because there is no separate user-management UI in Settings, an administrator can create or update a user's `role` (`'admin'`, `'caregiver'`, or `'viewer'`) directly in `fallguard.db` (`users.role`) or via a Python/Flask shell script using `User` and `db.session`.
 
 ---
 
-## Quick Start
+## F. Installation and Local Setup
 
-### Prerequisites
-- Python 3.10+
-- Webcam
-
-### 1. Clone & install
-```bash
-git clone https://github.com/you/fallguard-ai
-cd fallguard-ai
+### 1. Create and Activate Virtual Environment
+```powershell
 python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+# Windows (cmd):
+venv\Scripts\activate.bat
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+```
+
+### 2. Install Dependencies
+```powershell
 pip install -r requirements.txt
+# CPU-only PyTorch (or install CUDA build per requirements.txt):
+pip install torch torchvision torchaudio
 ```
 
-### 2. Configure environment
-```bash
-cp .env.example .env
-# Edit .env — set SECRET_KEY, email/SMS credentials if needed
+### 3. Configure Environment Variables
+```powershell
+copy .env.example .env
 ```
+Edit `.env` to set `SECRET_KEY` and optional SMTP / Twilio credentials.
 
-### 3. Run
-```bash
+### 4. Run the Application
+```powershell
 python run.py
 ```
-
-Open **http://localhost:5000** → login with `admin / admin123`
-
----
-
-## Docker Deployment
-```bash
-cp .env.example .env   # fill in your values
-docker-compose up --build
-```
+The SQLite database (`fallguard.db`) is initialized automatically on startup. Open **http://localhost:5000** in your browser.
 
 ---
 
-## Production Deployment (Gunicorn + Nginx)
+## G. API Endpoints
 
-```bash
-# Start with gunicorn + eventlet
-gunicorn --worker-class eventlet -w 1 \
-         --bind 0.0.0.0:5000 \
-         "app:create_app('production')"
-```
-
-**Nginx config snippet:**
-```nginx
-location / {
-    proxy_pass         http://127.0.0.1:5000;
-    proxy_http_version 1.1;
-    proxy_set_header   Upgrade $http_upgrade;
-    proxy_set_header   Connection "upgrade";   # required for SocketIO
-    proxy_set_header   Host $host;
-}
-```
-
----
-
-## Database Schema
-
-```sql
-users              (id, username, email, password_hash, role, full_name, phone, ...)
-events             (id, event_id UUID, event_type, activity_label, is_fall,
-                    confidence_total, confidence_posture, confidence_velocity,
-                    confidence_height, confidence_inactivity, confidence_context,
-                    body_angle, velocity, detected_objects JSON, image_path, timestamp)
-alerts             (id, event_id FK, alert_type, status, sent_at, recipient)
-emergency_contacts (id, user_id FK, name, relationship, phone, email, notify_sms, notify_email)
-user_settings      (id, user_id FK, confidence_threshold, alert_cooldown, enable_sound,
-                    enable_sms, enable_email, dark_mode, camera_index, ...)
-```
-
----
-
-## Configuration Reference
-
-All settings live in `config/settings.py` and can be overridden via `.env`:
-
-| Variable | Default | Description |
-|---|---|---|
-| `FALL_CONFIDENCE_THRESHOLD` | `0.85` | Minimum confidence to trigger alert |
-| `ALERT_COOLDOWN_SECONDS` | `30` | Minimum seconds between alerts |
-| `INACTIVITY_THRESHOLD_SECONDS` | `5` | Seconds of stillness for inactivity score |
-| `VELOCITY_THRESHOLD` | `0.15` | Normalised downward velocity threshold |
-| `OVERLAP_THRESHOLD` | `0.5` | Bounding box overlap % to classify as resting |
-| `WEIGHT_POSTURE` | `0.30` | Posture factor weight |
-| `WEIGHT_VELOCITY` | `0.25` | Velocity factor weight |
-
----
-
-## API Endpoints
-
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/camera/start` | Start camera capture |
-| POST | `/api/camera/stop` | Stop camera |
-| GET  | `/api/camera/status` | Camera + FPS status |
-| POST | `/api/camera/switch` | Switch camera index |
-| GET  | `/api/events` | Paginated event list |
-| GET  | `/api/export/csv` | Download events as CSV |
-| GET  | `/api/export/pdf` | Download PDF report |
-| GET  | `/analytics/data` | JSON analytics data for charts |
-| POST | `/alerts/resolve/<id>` | Mark alert as resolved |
-
----
-
-## Roles & Permissions
-
-| Permission | Admin | Caregiver | Viewer |
+| Method | Endpoint | Description | Viewer Access |
 |---|---|---|---|
-| View dashboard | ✅ | ✅ | ✅ |
-| Edit settings | ✅ | ✅ | ❌ |
-| Export data | ✅ | ✅ | ❌ |
-| Manage users | ✅ | ❌ | ❌ |
-| Delete events | ✅ | ❌ | ❌ |
+| `GET` | `/api/camera/status` | Current camera running state & FPS | Allowed |
+| `GET` | `/api/events` | Paginated event list | Allowed |
+| `GET` | `/api/detection/status` | Detector readiness & backend status | Allowed |
+| `GET` | `/api/detection/persons` | Current tracked persons in frame | Allowed |
+| `GET` | `/api/camera/scan` | Enumerate available local/USB cameras | Denied (`403`) |
+| `POST` | `/api/camera/start` | Start camera capture | Denied (`403`) |
+| `POST` | `/api/camera/stop` | Stop camera capture | Denied (`403`) |
+| `POST` | `/api/camera/switch` | Switch camera source | Denied (`403`) |
+| `POST` | `/api/camera/upload` | Upload and process a video file | Denied (`403`) |
+| `POST` | `/api/events/<event_id>/resolve` | Mark fall event resolved & reset detector | Denied (`403`) |
+| `POST` | `/alerts/resolve/<event_id>` | Mark alert resolved & reset detector | Denied (`403`) |
+| `GET` | `/api/export/csv` | Download events as CSV | Denied (`403`) |
+| `GET` | `/api/export/pdf` | Download events as PDF | Denied (`403`) |
+| `GET` | `/api/reports/daily` | View today's HTML report | Denied (`403`) |
+| `GET` | `/api/reports/weekly` | View weekly HTML report | Denied (`403`) |
+| `GET` | `/api/reports/download/daily` | Download daily report as PDF | Denied (`403`) |
+| `GET` | `/api/reports/download/weekly` | Download weekly report as PDF | Denied (`403`) |
+| `GET` | `/analytics/data` | JSON analytics data for charts | Denied (`403`) |
+| `POST` | `/settings/save` | Save user & detector settings | Denied (`403`) |
+| `POST/DELETE` | `/api/nodes*` | Manage multi-camera nodes | Denied (`403`) |
+
+Unauthenticated requests to `/api/*` endpoints return `401 Unauthorized`.
 
 ---
 
-## Performance Tips
+## H. Database Structure
 
-- **CPU only**: YOLOv8n is the lightest model; target 20–25 FPS on modern laptops.
-- **Raspberry Pi 4**: Disable YOLO (`YOLO_ENABLED=false`) and use pose-only mode (~15 FPS).
-- **GPU**: Install `ultralytics[gpu]` and CUDA drivers for 30+ FPS with full object detection.
-- **Frame skip**: For slow devices, process every 2nd frame in `camera_service.py`.
+Defined in `app/models/`:
+- **`users`**: `id`, `username`, `email`, `password_hash`, `full_name`, `role` (`admin` / `caregiver` / `viewer`), `is_active`, `phone`, `created_at`, `last_login`
+- **`events`**: `id`, `event_id` (UUID), `user_id` (FK), `event_type`, `activity_label`, `is_fall`, `confidence_total`, `confidence_posture`, `confidence_velocity`, `confidence_height`, `confidence_inactivity`, `confidence_context`, `body_angle`, `velocity`, `detected_objects` (JSON), `image_path`, `is_resolved`, `resolved_at`, `timestamp`
+- **`alerts`**: `id`, `event_id` (FK), `alert_type`, `status`, `recipient`, `sent_at`
+- **`emergency_contacts`**: `id`, `user_id` (FK), `name`, `relationship`, `phone`, `email`, `notify_sms`, `notify_email`
+- **`user_settings`**: `id`, `user_id` (FK), `confidence_threshold`, `alert_cooldown`, `inactivity_threshold`, `enable_sound`, `enable_browser_notif`, `enable_sms`, `enable_email`, `dark_mode`, `camera_index`
+- **`camera_nodes`**: `id`, `name`, `location`, `stream_url`, `is_local`, `enabled`, `is_running`
+
+---
+
+## I. Troubleshooting
+
+- **Virtual environment activation in Windows cmd:** Use `venv\Scripts\activate.bat` from the `FallGuard` root directory.
+- **No webcam frames / virtual camera not listed:** Click **Scan** on the Live Monitor page (requires `pygrabber` on Windows for DirectShow device names).
+- **PDF export issues:** PDF generation uses `matplotlib` (`PdfPages`) automatically when `weasyprint` is not installed.
 
 ---
 

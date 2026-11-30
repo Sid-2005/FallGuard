@@ -65,6 +65,10 @@ def create_app(config_name: str = None) -> Flask:
     login_manager.login_view = 'auth.login'
     login_manager.login_message_category = 'info'
 
+    from app.utils.authz import enforce_viewer_restrictions, handle_unauthorized
+    login_manager.unauthorized_handler(handle_unauthorized)
+    app.before_request(enforce_viewer_restrictions)
+
     @login_manager.user_loader
     def load_user(user_id):
         from app.models.user import User

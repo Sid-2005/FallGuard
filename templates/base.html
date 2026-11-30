@@ -32,6 +32,7 @@
       <i class="fa-solid fa-video"></i><span>Live Monitor</span>
       <div class="live-dot" id="navLiveDot"></div>
     </a>
+    {% if current_user.role != 'viewer' %}
     <a href="{{ url_for('alerts.index') }}" class="nav-item {% if request.endpoint == 'alerts.index' %}active{% endif %}">
       <i class="fa-solid fa-bell"></i><span>Alerts</span>
       <span class="nav-badge" id="navAlertBadge"></span>
@@ -39,8 +40,10 @@
     <a href="{{ url_for('dashboard.history') }}" class="nav-item {% if request.endpoint == 'dashboard.history' %}active{% endif %}">
       <i class="fa-solid fa-clock-rotate-left"></i><span>History</span>
     </a>
+    {% endif %}
   </div>
 
+  {% if current_user.role != 'viewer' %}
   <div class="nav-section">
     <span class="nav-label">INSIGHTS</span>
     <a href="{{ url_for('analytics.index') }}" class="nav-item {% if request.endpoint == 'analytics.index' %}active{% endif %}">
@@ -63,6 +66,7 @@
       <i class="fa-solid fa-circle-info"></i><span>About</span>
     </a>
   </div>
+  {% endif %}
 
   <div class="sidebar-footer">
     <div class="user-info">
@@ -143,7 +147,9 @@
       </div>
     </div>
     <div class="modal-footer">
+      {% if current_user.is_authenticated and current_user.role != 'viewer' %}
       <button class="btn btn-danger" onclick="resolveAlert()">Acknowledge & Resolve</button>
+      {% endif %}
       <button class="btn btn-ghost" onclick="dismissModal('fallAlertModal')">Dismiss</button>
     </div>
   </div>

@@ -35,6 +35,7 @@
     <div class="card-header">
       <div class="card-title"><i class="fa-solid fa-video"></i> Live Feed</div>
       <div class="flex gap-8" style="align-items:center;flex-wrap:wrap">
+        {% if current_user.role != 'viewer' %}
 
         <!-- Source type toggle -->
         <select id="sourceType" class="form-control" style="width:auto;padding:5px 10px;font-size:12px"
@@ -89,6 +90,9 @@
         <button class="btn btn-ghost btn-sm" onclick="captureSnapshot()" title="Snapshot">
           <i class="fa-solid fa-camera"></i>
         </button>
+        {% else %}
+        <span class="badge badge-info" style="font-size:11px"><i class="fa-solid fa-eye"></i> Read-Only View</span>
+        {% endif %}
       </div>
     </div>
     <div class="card-body">
@@ -96,10 +100,14 @@
         <img id="cameraFeed" style="display:none;width:100%;height:100%;object-fit:cover">
         <div class="camera-placeholder" id="cameraPlaceholder">
           <i class="fa-solid fa-video-slash"></i>
+          {% if current_user.role != 'viewer' %}
           <p>Camera Offline — Press Start to begin monitoring</p>
           <button class="btn btn-primary btn-sm" onclick="handleStart()">
             <i class="fa-solid fa-play"></i> Start
           </button>
+          {% else %}
+          <p>Camera Offline — Waiting for administrator to start monitoring</p>
+          {% endif %}
         </div>
         <div class="camera-overlay">
           <div class="camera-badge live" id="liveBadge" style="display:none">● LIVE</div>
@@ -190,8 +198,10 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title"><i class="fa-solid fa-phone-volume"></i> Emergency Contacts</div>
+        {% if current_user.role != 'viewer' %}
         <a href="{{ url_for('settings.index') }}?add_contact=1#emergencyContacts" class="btn btn-ghost btn-sm"><i
             class="fa-solid fa-plus"></i></a>
+        {% endif %}
       </div>
       <div class="card-body">
         {% if contacts %}
@@ -206,7 +216,8 @@
         {% endfor %}
         {% else %}
         <p style="font-size:13px;color:var(--text-muted);text-align:center;padding:12px 0">
-          No contacts added. <a href="{{ url_for('settings.index') }}?add_contact=1#emergencyContacts">Add one →</a>
+          No contacts added.{% if current_user.role != 'viewer' %} <a
+            href="{{ url_for('settings.index') }}?add_contact=1#emergencyContacts">Add one →</a>{% endif %}
         </p>
         {% endif %}
       </div>
@@ -290,9 +301,11 @@
     }
   }
 
-  // Auto-scan on page load
+  // Auto-scan on page load (disabled for read-only viewer role)
   document.addEventListener('DOMContentLoaded', () => {
+    {% if current_user.role != 'viewer' %}
     setTimeout(scanCameras, 800);
+    {% endif %}
   });
 
   function toggleSourceUI() {

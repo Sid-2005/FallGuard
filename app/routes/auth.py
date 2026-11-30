@@ -21,6 +21,8 @@ def login():
             login_user(user, remember=bool(request.form.get('remember')))
             user.last_login = datetime.utcnow()
             db.session.commit()
+            if user.role == 'viewer':
+                return redirect(url_for('dashboard.monitor'))
             return redirect(request.args.get('next') or url_for('dashboard.monitor'))
         flash('Invalid credentials.', 'error')
     return render_template('pages/login.html')
@@ -41,7 +43,7 @@ def signup():
             flash('Username or email already registered.', 'error')
             return render_template('pages/signup.html')
         user = User(username=username, email=email, full_name=full_name,
-                    password_hash=generate_password_hash(password), role='caregiver')
+                    password_hash=generate_password_hash(password), role='viewer')
         db.session.add(user); db.session.commit()
         flash('Account created! Please log in.', 'success')
         return redirect(url_for('auth.login'))
