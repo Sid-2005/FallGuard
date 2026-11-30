@@ -1,0 +1,46 @@
+# Python & Virtual Environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Environment Variables & Secrets
+.env
+
+# Local Database
+fallguard.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Logs (preserve directory via .gitkeep)
+logs/*
+!logs/.gitkeep
+*.log
+
+# Runtime Generated Media, Reports & Uploads (preserve directories via .gitkeep)
+static/clips/*
+!static/clips/.gitkeep
+static/events/*
+!static/events/.gitkeep
+static/exports/*
+!static/exports/.gitkeep
+static/reports/*
+!static/reports/.gitkeep
+static/uploads/*
+!static/uploads/.gitkeep
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Ultralytics local config
+Ultralytics/
+
