@@ -30,7 +30,6 @@
             <th>Posture</th>
             <th>Velocity</th>
             <th>Height Δ</th>
-            <th>Context</th>
             <th>Status</th>
             <th>Action</th>
           </tr>
@@ -57,7 +56,6 @@
             <td class="font-mono" style="font-size:12px">{{ (e.confidence_posture*100)|int }}%</td>
             <td class="font-mono" style="font-size:12px">{{ (e.confidence_velocity*100)|int }}%</td>
             <td class="font-mono" style="font-size:12px">{{ (e.confidence_height*100)|int }}%</td>
-            <td style="font-size:12px">{{ e.detected_objects or '[]' }}</td>
             <td>
               {% if e.is_resolved %}
                 <span class="badge badge-success"><i class="fa-solid fa-check"></i> Resolved</span>
@@ -102,8 +100,8 @@ async function resolveEvent(id) {
     if (data.success) {
       const row = document.getElementById(`row-${id}`);
       if (row) {
-        const statusCell = row.querySelector('td:nth-child(9)');
-        const actionCell = row.querySelector('td:nth-child(10)');
+        const statusCell = row.querySelector('td:nth-child(8)');
+        const actionCell = row.querySelector('td:nth-child(9)');
         if (statusCell) statusCell.innerHTML = '<span class="badge badge-success"><i class="fa-solid fa-check"></i> Resolved</span>';
         if (actionCell) actionCell.querySelector('button')?.remove();
       }
