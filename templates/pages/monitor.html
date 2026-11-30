@@ -216,33 +216,6 @@
     </div>
   </div>
 
-  <!-- ── Session Metrics Card ── -->
-  <div class="card span-full">
-    <div class="card-header">
-      <div class="card-title"><i class="fa-solid fa-chart-line"></i> Session Metrics</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button class="btn btn-ghost btn-sm" onclick="markGroundTruthFall()"
-          title="Mark a real fall for accuracy tracking" id="markFallBtn">
-          <i class="fa-solid fa-flag"></i> Mark Fall
-        </button>
-        <button class="btn btn-ghost btn-sm" onclick="refreshMetrics()">
-          <i class="fa-solid fa-rotate"></i> Refresh
-        </button>
-      </div>
-    </div>
-    <div class="card-body">
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px" id="metricsGrid">
-        <p style="font-size:13px;color:var(--text-muted);grid-column:1/-1;text-align:center;padding:12px 0">
-          Start monitoring to see metrics
-        </p>
-      </div>
-      <p style="font-size:11px;color:var(--text-muted);margin-top:8px">
-        Use <strong>Mark Fall</strong> during testing to compute sensitivity &amp; specificity.
-        Backend: <span id="backendLabel" style="color:var(--accent)">—</span>
-      </p>
-    </div>
-  </div>
-
   <!-- ── Multi-Person Status Panel (full width) ── -->
   <div class="card span-full">
     <div class="card-header">
@@ -257,56 +230,6 @@
           <i class="fa-solid fa-eye" style="margin-right:6px"></i>No people detected yet
         </p>
       </div>
-    </div>
-  </div>
-
-  <!-- ── Recent Events (full width) ── -->
-  <div class="card span-full">
-    <div class="card-header">
-      <div class="card-title"><i class="fa-solid fa-list-ul"></i> Recent Fall Events</div>
-      <a href="{{ url_for('alerts.index') }}" class="btn btn-ghost btn-sm">View All</a>
-    </div>
-    <div class="card-body">
-      {% if recent_events %}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Event ID</th>
-              <th>Activity</th>
-              <th>Person</th>
-              <th>Confidence</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="recentEventsTable">
-            {% for e in recent_events %}
-            <tr>
-              <td>{{ e.timestamp[:19] if e.timestamp else '—' }}</td>
-              <td class="font-mono" style="font-size:11px">{{ e.event_id[:8] }}…</td>
-              <td>{{ e.activity_label or '—' }}</td>
-              <td>—</td>
-              <td><span class="text-danger font-mono">{{ (e.confidence_total * 100)|int }}%</span></td>
-              <td>
-                {% if e.is_resolved %}
-                <span class="badge badge-success"><i class="fa-solid fa-check"></i> Resolved</span>
-                {% else %}
-                <span class="badge badge-danger"><i class="fa-solid fa-circle-exclamation"></i> Unresolved</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <div id="recentEventsList" style="display:flex;flex-direction:column;gap:8px">
-        <p style="font-size:13px;color:var(--text-muted);text-align:center;padding:20px 0">
-          <i class="fa-solid fa-check-circle" style="color:var(--success)"></i> No fall events recorded yet.
-        </p>
-      </div>
-      {% endif %}
     </div>
   </div>
 
@@ -603,25 +526,7 @@
     // Increment falls stat
     const el = document.getElementById('statFalls');
     if (el) el.textContent = parseInt(el.textContent || '0') + 1;
-    // Add row to recent events table
-    _insertRecentRow(data);
   };
-
-  function _insertRecentRow(data) {
-    const tbody = document.getElementById('recentEventsTable');
-    if (!tbody) return;
-    const ts = new Date(data.timestamp).toLocaleString();
-    const eid = (data.event_id || '').slice(0, 8) + '…';
-    const conf = `${Math.round((data.confidence || 0) * 100)}%`;
-    const persons = (data.persons || []).map(p => `P${p.track_id}`).join(', ') || '—';
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${ts}</td><td class="font-mono" style="font-size:11px">${eid}</td>
-    <td>${data.activity || '—'}</td><td>${persons}</td>
-    <td><span class="text-danger font-mono">${conf}</span></td>
-    <td><span class="badge badge-danger"><i class="fa-solid fa-circle-exclamation"></i> Unresolved</span></td>`;
-    tbody.insertBefore(tr, tbody.firstChild);
-    while (tbody.rows.length > 10) tbody.deleteRow(tbody.rows.length - 1);
-  }
 
   // ── Show live badges when camera starts ──
   const _origCamFeed = updateCameraFeed;
@@ -643,70 +548,6 @@
     a.click();
     showToast('Snapshot saved', 'success');
   }
-
-  // ── Session metrics ──────────────────────────────────────────
-  async function refreshMetrics() {
-    try {
-      const r = await fetch('/api/detection/metrics');
-      const d = await r.json();
-      if (d.error) return;
-      renderMetrics(d);
-    } catch (e) { }
-  }
-
-  function renderMetrics(d) {
-    const grid = document.getElementById('metricsGrid');
-    if (!grid) return;
-
-    const items = [
-      { label: 'Session', value: formatDuration(d.session_duration_s) },
-      { label: 'Total Alerts', value: d.total_alerts ?? '—' },
-      { label: 'Alert Rate/hr', value: d.alert_rate_per_hour != null ? d.alert_rate_per_hour.toFixed(1) : '—' },
-      { label: 'Avg Latency', value: d.avg_alert_latency_s != null ? d.avg_alert_latency_s.toFixed(2) + 's' : '—' },
-      { label: 'Sensitivity', value: d.sensitivity != null ? (d.sensitivity * 100).toFixed(1) + '%' : '—', note: 'needs Mark Fall' },
-      { label: 'Specificity', value: d.specificity != null ? (d.specificity * 100).toFixed(1) + '%' : '—', note: 'needs Mark Fall' },
-      { label: 'F1 Score', value: d.f1_score != null ? (d.f1_score * 100).toFixed(1) + '%' : '—', note: 'needs Mark Fall' },
-      { label: 'GT Falls', value: d.gt_falls_marked ?? 0 },
-    ];
-
-    grid.innerHTML = items.map(item => `
-    <div style="background:var(--bg-secondary);border:1px solid var(--border);
-                border-radius:var(--radius-sm);padding:10px 12px;text-align:center">
-      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;
-                  letter-spacing:.8px;margin-bottom:4px">${item.label}</div>
-      <div style="font-size:16px;font-weight:700;color:var(--text-primary)">${item.value}</div>
-      ${item.note ? `<div style="font-size:9px;color:var(--text-muted);margin-top:2px">${item.note}</div>` : ''}
-    </div>`).join('');
-  }
-
-  function formatDuration(secs) {
-    if (!secs) return '—';
-    const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = Math.floor(secs % 60);
-    if (h > 0) return `${h}h ${m}m`;
-    if (m > 0) return `${m}m ${s}s`;
-    return `${s}s`;
-  }
-
-  async function markGroundTruthFall() {
-    const btn = document.getElementById('markFallBtn');
-    if (btn) { btn.style.color = 'var(--danger)'; btn.innerHTML = '<i class="fa-solid fa-flag"></i> Marked!'; }
-    try {
-      await fetch('/api/detection/mark_fall', { method: 'POST' });
-      showToast('Ground truth fall marked for evaluation', 'success');
-    } catch (e) { }
-    setTimeout(() => {
-      if (btn) { btn.style.color = ''; btn.innerHTML = '<i class="fa-solid fa-flag"></i> Mark Fall'; }
-    }, 2000);
-  }
-
-  // Auto-refresh metrics every 10s when monitoring
-  setInterval(() => { if (_cameraRunning) refreshMetrics(); }, 10000);
-
-  // Show backend name from detection status
-  fetch('/api/detection/status').then(r => r.json()).then(d => {
-    const el = document.getElementById('backendLabel');
-    if (el && d.ready) el.textContent = d.backend || 'mediapipe';
-  }).catch(() => { });
 
   // Sync camera running status on page load
   fetch('/api/camera/status').then(r => r.json()).then(d => {
