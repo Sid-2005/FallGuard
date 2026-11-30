@@ -51,7 +51,7 @@
   <div class="nav-section">
     <span class="nav-label">SYSTEM</span>
     <a href="{{ url_for('central.central_dashboard') }}" class="nav-item {% if request.endpoint == 'central.central_dashboard' %}active{% endif %}">
-      <i class="fa-solid fa-grid-2"></i><span>Central View</span>
+      <i class="fa-solid fa-table-cells-large"></i><span>Central View</span>
     </a>
     <a href="{{ url_for('central.camera_registry') }}" class="nav-item {% if request.endpoint == 'central.camera_registry' %}active{% endif %}">
       <i class="fa-solid fa-camera"></i><span>Camera Registry</span>

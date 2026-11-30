@@ -342,8 +342,9 @@ def generate_weekly_report() -> str:
 
 
 def save_report(html: str, filename: str) -> str:
-    """Save HTML report to static/reports/ and return path."""
-    out_dir = os.path.join("static", "reports")
+    """Save HTML report to static/reports/ and return its absolute path."""
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    out_dir = os.path.join(project_root, "static", "reports")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, filename)
     with open(path, "w", encoding="utf-8") as f:

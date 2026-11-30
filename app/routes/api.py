@@ -170,10 +170,12 @@ def export_pdf():
     from app.services.report_service import generate_pdf_report
     evts = Event.query.order_by(Event.timestamp.desc()).limit(200).all()
     pdf  = generate_pdf_report([e.to_dict() for e in evts], current_user.to_dict())
-    mime = 'application/pdf' if pdf[:4] == b'%PDF' else 'text/html'
+    is_pdf = pdf[:4] == b'%PDF'
+    mime = 'application/pdf' if is_pdf else 'text/html'
+    fname = 'fallguard_report.pdf' if is_pdf else 'fallguard_report.html'
     return send_file(
         io.BytesIO(pdf), mimetype=mime,
-        as_attachment=True, download_name='fallguard_report.pdf'
+        as_attachment=True, download_name=fname
     )
 
 
@@ -291,26 +293,37 @@ def weekly_report():
 @api_bp.route('/reports/download/daily')
 @login_required
 def download_daily_report():
-    """Download today's report as HTML file."""
-    from app.services.daily_report import generate_daily_report, save_report
-    from datetime import datetime
-    html     = generate_daily_report()
-    filename = f"fallguard_daily_{datetime.utcnow().strftime('%Y%m%d')}.html"
-    path     = save_report(html, filename)
-    return send_file(path, mimetype='text/html',
+    """Download today's report as a PDF file."""
+    from datetime import datetime, timedelta
+    from app.services.report_service import generate_pdf_report
+    now   = datetime.utcnow()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end   = start + timedelta(days=1)
+    evts  = Event.query.filter(Event.timestamp >= start, Event.timestamp < end).order_by(Event.timestamp.desc()).all()
+    pdf   = generate_pdf_report([e.to_dict() for e in evts], current_user.to_dict(), period='Daily')
+    is_pdf = pdf[:4] == b'%PDF'
+    ext   = 'pdf' if is_pdf else 'html'
+    mime  = 'application/pdf' if is_pdf else 'text/html'
+    filename = f"fallguard_daily_{now.strftime('%Y%m%d')}.{ext}"
+    return send_file(io.BytesIO(pdf), mimetype=mime,
                      as_attachment=True, download_name=filename)
 
 
 @api_bp.route('/reports/download/weekly')
 @login_required
 def download_weekly_report():
-    """Download this week's report as HTML file."""
-    from app.services.daily_report import generate_weekly_report, save_report
-    from datetime import datetime
-    html     = generate_weekly_report()
-    filename = f"fallguard_weekly_{datetime.utcnow().strftime('%Y%m%d')}.html"
-    path     = save_report(html, filename)
-    return send_file(path, mimetype='text/html',
+    """Download this week's report as a PDF file."""
+    from datetime import datetime, timedelta
+    from app.services.report_service import generate_pdf_report
+    end   = datetime.utcnow()
+    start = end - timedelta(days=7)
+    evts  = Event.query.filter(Event.timestamp >= start, Event.timestamp < end).order_by(Event.timestamp.desc()).all()
+    pdf   = generate_pdf_report([e.to_dict() for e in evts], current_user.to_dict(), period='Weekly')
+    is_pdf = pdf[:4] == b'%PDF'
+    ext   = 'pdf' if is_pdf else 'html'
+    mime  = 'application/pdf' if is_pdf else 'text/html'
+    filename = f"fallguard_weekly_{end.strftime('%Y%m%d')}.{ext}"
+    return send_file(io.BytesIO(pdf), mimetype=mime,
                      as_attachment=True, download_name=filename)
 
 

@@ -70,9 +70,6 @@
         <button id="stopCameraBtn" class="btn btn-danger btn-sm" onclick="handleStop()" style="display:none">
           <i class="fa-solid fa-video-slash"></i> Close Camera
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="toggleFloorMask()" title="Toggle floor mask">
-          <i class="fa-solid fa-layer-group"></i>
-        </button>
 
         <!-- Quality toggle -->
         <div style="display:flex;align-items:center;gap:0;border:1px solid var(--border);
@@ -426,13 +423,6 @@
 
   // Keep _resetCameraUI as alias for video_ended SocketIO event
   function _resetCameraUI() { _setStopped(); }
-
-  // ── Floor mask toggle ───────────────────────────────────────
-  async function toggleFloorMask() {
-    const r = await fetch('/api/detection/floor_mask', { method: 'POST' });
-    const d = await r.json();
-    showToast(`Floor mask ${d.floor_mask ? 'ON' : 'OFF'}`, 'info');
-  }
 
   // ── Multi-person card renderer ──────────────────────────────
   const STAGE_LABELS = ['Normal', 'Suspicious', 'Descent', 'Impact', 'Lying', 'CONFIRMED'];
