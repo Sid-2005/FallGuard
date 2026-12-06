@@ -10,7 +10,7 @@ class UserSettings(db.Model):
     enable_sound = db.Column(db.Boolean, default=True)
     enable_browser_notif = db.Column(db.Boolean, default=True)
     enable_sms = db.Column(db.Boolean, default=False)
-    enable_email = db.Column(db.Boolean, default=False)
+    enable_email = db.Column(db.Boolean, default=True)
     dark_mode = db.Column(db.Boolean, default=True)
     camera_index = db.Column(db.Integer, default=0)
     inactivity_threshold = db.Column(db.Integer, default=5)

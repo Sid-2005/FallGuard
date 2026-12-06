@@ -179,8 +179,13 @@ class CameraService:
             self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
             self._frame_delay = 0.0
         else:
-            fps = self.cap.get(cv2.CAP_PROP_FPS) or 20
-            self._frame_delay = 1.0 / fps
+            fps = self.cap.get(cv2.CAP_PROP_FPS)
+            if not fps or fps != fps or fps < 1 or fps > 240:
+                fps = 25.0
+            self._video_fps = float(fps)
+            # Analyse about 10 frames per second of video; skip the rest
+            self._file_stride = max(1, round(fps / 10.0))
+            self._frame_delay = self._file_stride / fps
 
         # A device can open successfully yet fail to deliver frames. Treat
         # that as unavailable instead of showing a silent black feed.
@@ -191,6 +196,12 @@ class CameraService:
 
         if src.kind == 'device':
             self.camera_index = src.cv_source
+
+        # Every new camera/video starts with a clean detector
+        if self.detector:
+            self.detector.reset()
+        self.last_alert_time = 0.0
+        self._last_annotated = None
 
         self.is_running  = True
         self.frame_count = 0
@@ -349,23 +360,25 @@ class CameraService:
             # activity/confidence rather than resetting it, so the label on
             # the dashboard doesn't flicker back to "Starting..." every
             # other frame.
-            if self._detect_every_n > 1 and (self.frame_count % self._detect_every_n != 0):
+            if (not self._source_is_file and self._detect_every_n > 1
+                    and self.frame_count % self._detect_every_n != 0):
                 # Keep the AI overlay visible during skipped inference frames.
                 if self._last_annotated is not None:
                     self._broadcast_annotated(self._last_annotated)
                 else:
                     self._broadcast_raw(frame, reuse_last=True)
-                if self._source_is_file and self._frame_delay > 0:
-                    elapsed = time.time() - t_start
-                    sleep   = self._frame_delay - elapsed
-                    if sleep > 0:
-                        time.sleep(sleep)
+                continue
+
+            if self._source_is_file and (self.frame_count - 1) % self._file_stride != 0:
                 continue
 
             # Run detection — simple synchronous call (Project 1 style)
             try:
                 proc   = _resize_frame(frame, max_width=self._detect_max_width)
-                result = self.detector.process_frame(proc, is_file=self._source_is_file)
+                video_time = ((self.frame_count - 1) / self._video_fps
+                              if self._source_is_file else None)
+                result = self.detector.process_frame(
+                    proc, is_file=self._source_is_file, video_time=video_time)
                 self._last_light = {
                     'activity': result.activity, 'is_fall': result.is_fall,
                     'confidence': round(result.confidence, 3),
