@@ -365,10 +365,6 @@ function toggleSwitch(id) {
   if (id === 'darkMode') {
     applyTheme(toggle.classList.contains('on') ? 'dark' : 'light');
   }
-  // Alert toggles save immediately, so they do not reset when you change pages
-  if (['enableSound','enableBrowserNotif','enableSms','enableEmail','darkMode'].includes(id)) {
-    saveSettings();
-  }
 }
 
 async function saveSettings() {
